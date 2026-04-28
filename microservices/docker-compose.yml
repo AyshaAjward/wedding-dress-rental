@@ -1,0 +1,196 @@
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: wedding_mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: adminpass
+      MONGO_INITDB_DATABASE: wedding_db
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - wedding_network
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "echo 'db.runCommand({ ping: 1 }).ok' | mongosh 'mongodb://admin:adminpass@localhost:27017/admin?authSource=admin' --quiet",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  # API Gateway (Main entry point)
+  api-gateway:
+    build: ./api-gateway
+    container_name: api_gateway
+    command: node index.js
+    env_file:
+      - ./api-gateway/.env
+    ports:
+      - "4000:4000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+      upload-service:
+        condition: service_healthy
+    networks:
+      - wedding_network
+    environment:
+      - NODE_ENV=development
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:4000/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Authentication Service
+  auth-service:
+    build: ./services/auth-service
+    container_name: auth_service
+    command: node index.js
+    env_file:
+      - ./services/auth-service/.env
+    ports:
+      - "4001:4001"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - wedding_network
+    environment:
+      - NODE_ENV=development
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:4001/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Product Service
+  product-service:
+    build: ./services/product-service
+    container_name: product_service
+    command: node index.js
+    env_file:
+      - ./services/product-service/.env
+    ports:
+      - "4002:4002"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - wedding_network
+    environment:
+      - NODE_ENV=development
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:4002/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Cart Service
+  cart-service:
+    build: ./services/cart-service
+    container_name: cart_service
+    command: node index.js
+    env_file:
+      - ./services/cart-service/.env
+    ports:
+      - "4003:4003"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - wedding_network
+    environment:
+      - NODE_ENV=development
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:4003/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Upload Service
+  upload-service:
+    build: ./services/upload-service
+    container_name: upload_service
+    command: node index.js
+    env_file:
+      - ./services/upload-service/.env
+    ports:
+      - "4004:4004"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - wedding_network
+    environment:
+      - NODE_ENV=development
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:4004/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Notification Service (HTTP Event Receiver)
+  notification-service:
+    build: ./services/notification-service
+    container_name: notification_service
+    command: node index.js
+    env_file:
+      - ./services/notification-service/.env
+    ports:
+      - "4005:4005"
+    networks:
+      - wedding_network
+    environment:
+      - NODE_ENV=development
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://localhost:4005/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+# Volumes for persistent data
+volumes:
+  mongodb_data:
+
+# Custom network for service communication
+networks:
+  wedding_network:
+    driver: bridge
